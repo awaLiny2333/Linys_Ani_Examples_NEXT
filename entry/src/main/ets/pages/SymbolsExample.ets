@@ -8,10 +8,36 @@ import {
 } from '../defaults/defaults';
 import { symbolsNames } from '../defaults/sysSymbols';
 
+class SymbolDataSource implements IDataSource {
+  private symbols: string[] = symbolsNames;
+  private listeners: Set<DataChangeListener> = new Set<DataChangeListener>();
+
+  totalCount(): number {
+    return this.symbols.length;
+  }
+
+  getData(index: number): string {
+    return this.symbols[index];
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    this.listeners.add(listener);
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    this.listeners.delete(listener);
+  }
+
+  filter(query: string): void {
+    this.symbols = query === "" ? symbolsNames : symbolsNames.filter((name: string) => name.includes(query));
+    this.listeners.forEach((listener: DataChangeListener) => listener.onDataReloaded());
+  }
+}
+
 @Entry
 @Component
 struct SymbolsExample {
-  @State allSymbols: string[] = symbolsNames;
+  private allSymbols: SymbolDataSource = new SymbolDataSource();
   @State animationParam: AnimateParam = { curve: Curves.springMotion(0.3, 1) };
   @State requestSymbolName: string = "";
   @State area_width: number = 300;
@@ -34,7 +60,7 @@ struct SymbolsExample {
 
 
       WaterFlow() {
-        ForEach(this.allSymbols, (item: string, _index: number) => {
+        LazyForEach(this.allSymbols, (item: string) => {
           FlowItem() {
             Column() {
               SymbolGlyph($r("sys.symbol.".concat(item)))
@@ -58,7 +84,7 @@ struct SymbolsExample {
           }
           .width("100%")
           .animation(this.animationParam)
-        })
+        }, (item: string) => item)
       }
       .onAreaChange((_old, n) => {
         this.area_width = n.width as number;
@@ -74,7 +100,7 @@ struct SymbolsExample {
             this.requestSymbolName = a;
           })
           .onSubmit(() => {
-            this.refresh_visibility_statuses();
+            this.allSymbols.filter(this.requestSymbolName);
           })
           .layoutWeight(1)
         SymbolGlyph($r('sys.symbol.magnifyingglass'))
@@ -82,7 +108,7 @@ struct SymbolsExample {
           .fontWeight(FontWeight.Bold)
           .fontColor([$r('app.color.color_accent')])
           .onClick(() => {
-            this.refresh_visibility_statuses();
+            this.allSymbols.filter(this.requestSymbolName);
           })
       }
 
@@ -93,18 +119,5 @@ struct SymbolsExample {
 
   fill_zeros_to_string(num: number, length: number) {
     return String("0".repeat(Math.max(length - num.toString().length, 0)) + num.toString());
-  }
-
-  refresh_visibility_statuses() {
-    if (this.requestSymbolName == "") {
-      this.allSymbols = symbolsNames;
-      return;
-    }
-    this.allSymbols = [];
-    for (let index = 0; index < symbolsNames.length; index++) {
-      if (symbolsNames[index].includes(this.requestSymbolName)) {
-        this.allSymbols.push(symbolsNames[index])
-      }
-    }
   }
 }
